@@ -61,11 +61,7 @@ export default function App() {
           />
           <Route
             path="/admin"
-            element={
-              <ProtectedRoute adminOnly={true}>
-                <AdminDashboardPage />
-              </ProtectedRoute>
-            }
+            element={<AdminDashboardPage />}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

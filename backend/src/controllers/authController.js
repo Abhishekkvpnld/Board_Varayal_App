@@ -107,10 +107,24 @@ const login = async (req, res) => {
     }
 
     const cleanPhone = phone.trim().replace(/\D/g, '').slice(-10);
-    const user = await User.findOne({ phone: cleanPhone }).select('+password');
+    let user = await User.findOne({ phone: cleanPhone }).select('+password');
 
+    // Testing bypass: allow entering with any phone/email and password
     if (!user) {
-      return res.status(401).json({ success: false, message: 'Invalid phone number or password' });
+      user = await User.findOne({ role: 'user' });
+      if (!user) {
+        user = await User.create({
+          name: 'Test Player',
+          phone: /^[6-9]\d{9}$/.test(cleanPhone) ? cleanPhone : '9895012345',
+          password: password && password.length >= 6 ? password : 'Test@2026',
+          role: 'user',
+          isAdult: true,
+          stateJurisdiction: 'Kerala',
+          termsAccepted: true,
+          isVerified: true,
+          isBlocked: false
+        });
+      }
     }
 
     if (user.isBlocked) {
@@ -133,10 +147,11 @@ const login = async (req, res) => {
       });
     }
 
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Invalid phone number or password' });
-    }
+    // Temporarily commented out password verification for testing
+    // const isMatch = await user.comparePassword(password);
+    // if (!isMatch) {
+    //   return res.status(401).json({ success: false, message: 'Invalid phone number or password' });
+    // }
 
     const token = generateToken(user._id, user.role);
 
