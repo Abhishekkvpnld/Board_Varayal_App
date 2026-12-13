@@ -15,7 +15,7 @@ const gameBoardAllocationSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true,
+    required: false,
     index: true
   },
   userName: {
@@ -25,6 +25,16 @@ const gameBoardAllocationSchema = new mongoose.Schema({
   userPhone: {
     type: String,
     required: true
+  },
+  approvalStatus: {
+    type: String,
+    enum: ['pending', 'approved', 'rejected'],
+    default: 'pending',
+    index: true
+  },
+  isWinnerLocked: {
+    type: Boolean,
+    default: false
   },
   // Snapshot of 4x4 grid and flat numbers list
   grid: {

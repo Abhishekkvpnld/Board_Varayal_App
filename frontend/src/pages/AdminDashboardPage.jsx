@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
+import api from '../api/client';
+import AdminLiveBoardsTab from '../components/AdminLiveBoardsTab';
+import SuperAdminTab from '../components/SuperAdminTab';
 import {
   useAdminAnalytics, useAdminUsers, useAdminAuditLogs,
   useVerifyUser, useBlockUser, useUnblockUser, useToggleUserStatus,
@@ -237,7 +240,14 @@ export default function AdminDashboardPage() {
   const { socket } = useSocket();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState('overview');
+  const isSuperAdmin = user?.role === 'superadmin';
+  const [activeTab, setActiveTab] = useState(isSuperAdmin ? 'superadmin' : 'overview');
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      setActiveTab('superadmin');
+    }
+  }, [isSuperAdmin]);
 
   // Games state
   const [createGameOpen, setCreateGameOpen] = useState(false);
@@ -464,14 +474,17 @@ export default function AdminDashboardPage() {
     setUserSearch(searchInput);
   };
 
-  const tabs = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'users', label: 'Users', count: analytics?.pendingVerification || 0, icon: Users },
-    { id: 'games', label: 'Games', icon: Gamepad2 },
-    { id: 'payments', label: 'Payments', count: analytics?.pendingPaymentsCount || 0, icon: CreditCard },
-    { id: 'boards', label: '2,000 Boards', icon: Trophy },
-    { id: 'audit', label: 'Audit Logs', icon: History },
-  ];
+  const tabs = isSuperAdmin
+    ? [{ id: 'superadmin', label: 'Manage Admins', icon: Crown }]
+    : [
+        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+        { id: 'users', label: 'Users', count: analytics?.pendingVerification || 0, icon: Users },
+        { id: 'games', label: 'Games', icon: Gamepad2 },
+        { id: 'live-boards', label: 'Live Boards', icon: Activity },
+        { id: 'payments', label: 'Payments', count: analytics?.pendingPaymentsCount || 0, icon: CreditCard },
+        { id: 'boards', label: '2,000 Boards', icon: Trophy },
+        { id: 'audit', label: 'Audit Logs', icon: History },
+      ];
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#090b18] px-4 py-7 sm:px-6 lg:px-8">
@@ -508,6 +521,24 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300">
+                <span>Code: <strong className="font-mono">{user?.adminCode || 'NONE'}</strong></span>
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await api.post('/admin/generate-code');
+                      if (res.adminCode) {
+                        window.location.reload();
+                      }
+                    } catch (e) {
+                      console.error(e);
+                    }
+                  }}
+                  className="rounded-lg bg-amber-500 px-2.5 py-1 text-[10px] font-black text-slate-950 hover:bg-amber-400"
+                >
+                  Generate Code
+                </button>
+              </div>
               <div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] px-3 py-2 text-[10px] font-bold text-emerald-400">
                 <Activity className="h-3.5 w-3.5" />
                 SYSTEM ONLINE
@@ -1251,6 +1282,14 @@ export default function AdminDashboardPage() {
         {/* ------------------------------------------------
              AUDIT TAB
         ------------------------------------------------ */}
+        {activeTab === 'live-boards' && (
+          <AdminLiveBoardsTab games={[...(lobbyData?.liveGames || []), ...(lobbyData?.upcomingGames || []), ...(lobbyData?.pastGames || [])]} />
+        )}
+
+        {activeTab === 'superadmin' && (
+          <SuperAdminTab />
+        )}
+
         {activeTab === 'audit' && (
           <div className="space-y-5">
             <SectionHeading

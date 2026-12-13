@@ -87,10 +87,10 @@ export function useAdjustBalance() {
 
 // ==================== GAME QUERIES ====================
 
-export function useGameLobby() {
+export function useGameLobby(adminCode = '') {
   return useQuery({
-    queryKey: ['games', 'lobby'],
-    queryFn: () => api.get('/games/lobby'),
+    queryKey: ['games', 'lobby', adminCode],
+    queryFn: () => api.get(`/games/lobby${adminCode ? `?adminCode=${encodeURIComponent(adminCode)}` : ''}`),
     refetchInterval: 10000,
   });
 }

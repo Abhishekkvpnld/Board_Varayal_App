@@ -20,6 +20,7 @@ import { useSocket } from '../context/SocketContext';
 import LiveSpinnerWheel from '../components/LiveSpinnerWheel';
 import GameBoardView from '../components/GameBoardView';
 import BoardSelectorModal from '../components/BoardSelectorModal';
+import { speakMalayalamNumber, speakMalayalamWinner } from '../utils/malayalamAudio';
 
 export default function LiveGameArenaPage() {
   const { id } = useParams();
@@ -50,6 +51,13 @@ export default function LiveGameArenaPage() {
 
     // 1. Number drawn broadcast
     const handleNumberDrawn = (data) => {
+      if (data.drawnNumber) {
+        speakMalayalamNumber(data.drawnNumber);
+      }
+      if (data.newlyDeclaredWinners && data.newlyDeclaredWinners.length > 0) {
+        const w = data.newlyDeclaredWinners[0];
+        speakMalayalamWinner(w.userName, w.boardNumber, w.rank || 1);
+      }
       if (data.gameId === id) {
         setGame((prev) => {
           if (!prev) return prev;

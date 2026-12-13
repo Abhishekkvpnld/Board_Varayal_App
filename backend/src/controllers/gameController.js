@@ -10,14 +10,19 @@ const { broadcastToGame, broadcastToAdmin } = require('../services/socketService
  */
 const getGameLobby = async (req, res) => {
   try {
-    const liveGames = await GameSession.find({ status: { $in: ['active', 'paused'] } })
+    const filter = {};
+    if (req.query.adminCode) {
+      filter.adminCode = req.query.adminCode.trim().toUpperCase();
+    }
+
+    const liveGames = await GameSession.find({ ...filter, status: { $in: ['active', 'paused'] } })
       .sort({ actualStartTime: -1 });
 
-    const upcomingGames = await GameSession.find({ status: 'scheduled' })
+    const upcomingGames = await GameSession.find({ ...filter, status: 'scheduled' })
       .sort({ scheduledStartTime: 1 })
       .limit(10);
 
-    const pastGames = await GameSession.find({ status: 'completed' })
+    const pastGames = await GameSession.find({ ...filter, status: 'completed' })
       .sort({ completedAt: -1 })
       .limit(10);
 
@@ -61,7 +66,7 @@ const getGameDetails = async (req, res) => {
  */
 const createGame = async (req, res) => {
   try {
-    const { title, ticketPrice, scheduledStartTime, winningRules, description } = req.body;
+    const { title, ticketPrice, scheduledStartTime, winningRules, description, totalPrizes } = req.body;
 
     if (!title || !scheduledStartTime) {
       return res.status(400).json({ success: false, message: 'Title and scheduled start time are required' });
@@ -75,6 +80,10 @@ const createGame = async (req, res) => {
     const game = new GameSession({
       title: title.trim(),
       gameCode: code,
+      adminId: req.user._id,
+      adminCode: req.user.adminCode || 'ADMIN',
+      totalPrizes: Math.max(1, Number(totalPrizes) || 1),
+      currentPrizeRank: 1,
       description: description || '',
       ticketPrice: Number(ticketPrice) || 25,
       scheduledStartTime: new Date(scheduledStartTime),

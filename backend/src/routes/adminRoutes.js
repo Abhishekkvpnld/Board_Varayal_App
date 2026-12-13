@@ -8,11 +8,19 @@ const {
   unblockUser,
   adjustUserBalance,
   toggleUserStatus,
-  getAuditLogs
+  getAuditLogs,
+  createAdmin,
+  getAdmins,
+  generateMyAdminCode
 } = require('../controllers/adminController');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
 
-router.use(protect, adminOnly);
+router.use(protect);
+
+router.post('/create-admin', superAdminOnly, createAdmin);
+router.get('/admins', superAdminOnly, getAdmins);
+
+router.use(adminOnly);
 
 router.get('/analytics', getAdminAnalytics);
 router.get('/users', getUsersList);
@@ -21,6 +29,7 @@ router.post('/users/:id/block', blockUser);
 router.post('/users/:id/unblock', unblockUser);
 router.post('/users/:id/adjust-balance', adjustUserBalance);
 router.post('/users/:id/toggle-status', toggleUserStatus);
+router.post('/generate-code', adminOnly, generateMyAdminCode);
 router.get('/audit-logs', getAuditLogs);
 
 module.exports = router;

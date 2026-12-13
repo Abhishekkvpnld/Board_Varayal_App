@@ -13,7 +13,8 @@ import HowToPlayPage from './pages/HowToPlayPage';
 import { useAuth } from './context/AuthContext';
 
 function ProtectedRoute({ children, adminOnly = false, playerOnly = false }) {
-  const { isAuthenticated, isAdmin, loading } = useAuth();
+  const { isAuthenticated, isAdmin, user, loading } = useAuth();
+  const hasAdminAccess = isAdmin || user?.role === 'superadmin';
 
   if (loading) {
     return (
@@ -27,8 +28,8 @@ function ProtectedRoute({ children, adminOnly = false, playerOnly = false }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (adminOnly && !isAdmin) {
-    return <Navigate to="/lobby" replace />;
+  if (adminOnly && !hasAdminAccess) {
+    return <Navigate to="/login" replace />;
   }
 
   if (playerOnly && isAdmin) {
@@ -61,7 +62,11 @@ export default function App() {
           />
           <Route
             path="/admin"
-            element={<AdminDashboardPage />}
+            element={
+              <ProtectedRoute adminOnly={true}>
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            }
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

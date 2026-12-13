@@ -1,11 +1,13 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Gamepad2,
   LogOut,
   Menu,
   X,
+  Sun,
+  Moon,
   Sparkles,
   Trophy,
   LayoutDashboard,
@@ -19,6 +21,17 @@ import { useAuth } from '../context/AuthContext';
 export default function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isLight, setIsLight] = useState(() => localStorage.getItem('varayal_theme') === 'light');
+
+  useEffect(() => {
+    if (isLight) {
+      document.documentElement.classList.add('light');
+      localStorage.setItem('varayal_theme', 'light');
+    } else {
+      document.documentElement.classList.remove('light');
+      localStorage.setItem('varayal_theme', 'dark');
+    }
+  }, [isLight]);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,13 +44,13 @@ export default function Navbar() {
 
   const isActive = (path) => location.pathname === path;
 
-  const navItems = [
-    { label: 'Game Lobby', path: '/lobby', icon: Trophy },
-    { label: 'Rules & Patterns', path: '/how-to-play', icon: BookOpen },
-    ...(isAuthenticated && !isAdmin
-      ? [{ label: 'My Dashboard', path: '/dashboard', icon: LayoutDashboard }]
-      : []),
-  ];
+  const isAdminOrSuper = isAdmin || user?.role === 'superadmin';
+  const navItems = isAdminOrSuper
+    ? []
+    : [
+        { label: 'Game Lobby', path: '/lobby', icon: Trophy },
+        { label: 'Rules & Patterns', path: '/how-to-play', icon: BookOpen },
+      ];
 
   const linkClass = (path) =>
     `group relative flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-300 ${
@@ -176,19 +189,18 @@ export default function Navbar() {
             </>
           ) : (
             <div className="hidden items-center gap-2 sm:flex">
+              <button
+                onClick={() => setIsLight((prev) => !prev)}
+                className="rounded-xl p-2.5 text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
+                title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              >
+                {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+              </button>
               <Link
-                to="/login"
+                to="/admin"
                 className="rounded-xl px-4 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
               >
-                Log In
-              </Link>
-
-              <Link
-                to="/register"
-                className="group flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-violet-600/20 transition-all hover:-translate-y-0.5 hover:shadow-violet-500/40"
-              >
-                Join Arena
-                <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                Admin
               </Link>
             </div>
           )}
@@ -298,21 +310,13 @@ export default function Navbar() {
                 Log Out
               </button>
             ) : (
-              <div className="grid grid-cols-2 gap-2 pt-2">
+              <div className="pt-2">
                 <Link
-                  to="/login"
+                  to="/admin"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl border border-white/10 py-3 text-center text-xs font-bold text-slate-300"
+                  className="block rounded-xl border border-white/10 py-3 text-center text-xs font-bold text-slate-300"
                 >
-                  Log In
-                </Link>
-
-                <Link
-                  to="/register"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 py-3 text-center text-xs font-bold text-white"
-                >
-                  Join Arena
+                  Admin
                 </Link>
               </div>
             )}

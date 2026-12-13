@@ -23,7 +23,21 @@ async function drawNextNumber(gameSessionId, adminUser = null) {
   if (!session.remainingNumbers || session.remainingNumbers.length === 0) {
     session.status = 'completed';
     session.completedAt = new Date();
-    await session.save();
+    // Multi-prize pause / stop logic:
+  // On every prize won, pause the spin if more prizes remain; otherwise stop/complete the game.
+  if (newlyDeclaredWinners.length > 0) {
+    if ((session.currentPrizeRank || 1) < (session.totalPrizes || 1)) {
+      session.currentPrizeRank = (session.currentPrizeRank || 1) + 1;
+      session.status = 'paused';
+      stopAutoSpin(gameSessionId);
+    } else {
+      session.status = 'completed';
+      session.completedAt = new Date();
+      stopAutoSpin(gameSessionId);
+    }
+  }
+
+  await session.save();
     stopAutoSpin(gameSessionId);
 
     broadcastToGame(gameSessionId, 'GAME_STATUS_CHANGED', {
@@ -44,9 +58,10 @@ async function drawNextNumber(gameSessionId, adminUser = null) {
   session.drawnNumbers.push(drawnNumber);
   session.currentNumber = drawnNumber;
 
-  // 1. Find all board allocations for this game that contain the drawn number
+  // 1. Find all approved board allocations for this game that contain the drawn number
   const matchingAllocations = await GameBoardAllocation.find({
     gameSessionId: session._id,
+    approvalStatus: 'approved',
     numbers: drawnNumber
   });
 
@@ -56,6 +71,12 @@ async function drawNextNumber(gameSessionId, adminUser = null) {
   for (const allocation of matchingAllocations) {
     if (!allocation.markedNumbers.includes(drawnNumber)) {
       allocation.markedNumbers.push(drawnNumber);
+    }
+
+    // Skip winner evaluation if this board already won and is locked
+    if (allocation.isWinnerLocked) {
+      await allocation.save();
+      continue;
     }
 
     const alreadyWonKeys = allocation.wonRules.map(r => r.ruleKey);
@@ -97,9 +118,22 @@ async function drawNextNumber(gameSessionId, adminUser = null) {
           winningBallNumber: drawnNumber
         });
         allocation.isVerifiedWinner = true;
+        allocation.isWinnerLocked = true;
 
-        // Credit user wallet automatically
-        if (wonRule.prizeAmount > 0) {
+        // Record in session prizeWinners
+        if (!session.prizeWinners) session.prizeWinners = [];
+        session.prizeWinners.push({
+          rank: session.currentPrizeRank || 1,
+          userName: allocation.userName,
+          userPhone: allocation.userPhone,
+          boardNumber: allocation.boardNumber,
+          allocationId: allocation._id,
+          winningBallNumber: drawnNumber,
+          claimedAt: new Date()
+        });
+
+        // Credit user wallet automatically if userId exists
+        if (wonRule.prizeAmount > 0 && allocation.userId) {
           await User.findByIdAndUpdate(allocation.userId, {
             $inc: { walletBalance: wonRule.prizeAmount }
           });
@@ -111,29 +145,34 @@ async function drawNextNumber(gameSessionId, adminUser = null) {
           prizeAmount: wonRule.prizeAmount,
           userName: allocation.userName,
           boardNumber: allocation.boardNumber,
-          winningBallNumber: drawnNumber
+          winningBallNumber: drawnNumber,
+          rank: session.currentPrizeRank || 1
         });
 
-        // Notify winner personally
-        sendToUser(allocation.userId.toString(), 'YOU_WON_PRIZE', {
-          ruleName: wonRule.name,
-          prizeAmount: wonRule.prizeAmount,
-          boardNumber: allocation.boardNumber,
-          ballNumber: drawnNumber
-        });
+        // Notify winner personally if userId exists
+        if (allocation.userId) {
+          sendToUser(allocation.userId.toString(), 'YOU_WON_PRIZE', {
+            ruleName: wonRule.name,
+            prizeAmount: wonRule.prizeAmount,
+            boardNumber: allocation.boardNumber,
+            ballNumber: drawnNumber
+          });
+        }
       }
     }
 
     await allocation.save();
 
-    // Send personalized board update to user room
-    sendToUser(allocation.userId.toString(), 'MY_BOARD_UPDATED', {
-      allocationId: allocation._id,
-      boardNumber: allocation.boardNumber,
-      markedNumbers: allocation.markedNumbers,
-      lastDrawnNumber: drawnNumber,
-      wonRules: allocation.wonRules
-    });
+    // Send personalized board update to user room if userId exists
+    if (allocation.userId) {
+      sendToUser(allocation.userId.toString(), 'MY_BOARD_UPDATED', {
+        allocationId: allocation._id,
+        boardNumber: allocation.boardNumber,
+        markedNumbers: allocation.markedNumbers,
+        lastDrawnNumber: drawnNumber,
+        wonRules: allocation.wonRules
+      });
+    }
   }
 
   // Check if Full House was won; if configured to end after full house
@@ -142,6 +181,20 @@ async function drawNextNumber(gameSessionId, adminUser = null) {
     // Check if all rules claimed or full house completed
     const allClaimed = session.winningRules.every(r => !r.enabled || r.claimed);
     if (allClaimed) {
+      session.status = 'completed';
+      session.completedAt = new Date();
+      stopAutoSpin(gameSessionId);
+    }
+  }
+
+  // Multi-prize pause / stop logic:
+  // On every prize won, pause the spin if more prizes remain; otherwise stop/complete the game.
+  if (newlyDeclaredWinners.length > 0) {
+    if ((session.currentPrizeRank || 1) < (session.totalPrizes || 1)) {
+      session.currentPrizeRank = (session.currentPrizeRank || 1) + 1;
+      session.status = 'paused';
+      stopAutoSpin(gameSessionId);
+    } else {
       session.status = 'completed';
       session.completedAt = new Date();
       stopAutoSpin(gameSessionId);

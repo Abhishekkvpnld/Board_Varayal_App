@@ -15,6 +15,8 @@ export default function BoardSelectorModal({ isOpen, onClose, gameSession, onBoa
   const [selectedBoard, setSelectedBoard] = useState(null);
   const [allocating, setAllocating] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [userName, setUserName] = useState('');
+  const [userPhone, setUserPhone] = useState('');
 
   const isGameStarted = gameSession?.status !== 'scheduled';
 
@@ -60,12 +62,19 @@ export default function BoardSelectorModal({ isOpen, onClose, gameSession, onBoa
       return;
     }
 
+    if (!userName.trim() || !userPhone.trim()) {
+      setErrorMsg('Please enter your Name and Phone Number to lock this board.');
+      return;
+    }
+
     try {
       setAllocating(true);
       setErrorMsg(null);
       const res = await api.post('/boards/allocate', {
         gameSessionId: gameSession._id,
-        boardNumber: selectedBoard.boardNumber
+        boardNumber: selectedBoard.boardNumber,
+        userName: userName.trim(),
+        userPhone: userPhone.trim()
       });
 
       if (onBoardAllocated) {
@@ -287,30 +296,45 @@ export default function BoardSelectorModal({ isOpen, onClose, gameSession, onBoa
 
             {/* Bottom Action */}
             {selectedBoard && (
-              <div className="pt-2 border-t border-dark-800">
-                {stats.hasUserBooked ? (
-                  <div className="text-center p-3 bg-emerald-950/30 border border-emerald-800/40 rounded-xl text-xs text-emerald-300">
-                    <Check className="w-4 h-4 mx-auto mb-1 text-emerald-400" />
-                    You are locked in with <strong>Board #{stats.userBoardNumber}</strong>.
-                  </div>
-                ) : isGameStarted ? (
+              <div className="pt-2 border-t border-dark-800 space-y-2.5">
+                {isGameStarted ? (
                   <div className="text-center p-3 bg-dark-800 rounded-xl text-xs text-slate-400 flex items-center justify-center gap-1.5">
                     <Lock className="w-4 h-4 text-amber-400" /> Game already started. Boards locked.
                   </div>
                 ) : (
-                  <button
-                    onClick={handleConfirmAllocation}
-                    disabled={allocating || selectedBoard.isBooked}
-                    className="w-full py-3 bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white font-bold rounded-xl shadow-lg shadow-brand-500/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition disabled:opacity-50"
-                  >
-                    {allocating ? (
-                      'Locking Board...'
-                    ) : (
-                      <>
-                        <Lock className="w-4 h-4" /> Lock In Board #{selectedBoard.boardNumber} (₹{gameSession.ticketPrice})
-                      </>
-                    )}
-                  </button>
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={userName}
+                        onChange={(e) => setUserName(e.target.value)}
+                        placeholder="Your Name"
+                        className="bg-dark-900 border border-dark-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500"
+                        required
+                      />
+                      <input
+                        type="tel"
+                        value={userPhone}
+                        onChange={(e) => setUserPhone(e.target.value)}
+                        placeholder="Phone Number"
+                        className="bg-dark-900 border border-dark-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500"
+                        required
+                      />
+                    </div>
+                    <button
+                      onClick={handleConfirmAllocation}
+                      disabled={allocating || selectedBoard.isBooked}
+                      className="w-full py-3 bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white font-bold rounded-xl shadow-lg shadow-brand-500/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition disabled:opacity-50"
+                    >
+                      {allocating ? (
+                        'Locking Board...'
+                      ) : (
+                        <>
+                          <Lock className="w-4 h-4" /> Lock In Board #{selectedBoard.boardNumber} (₹{gameSession.ticketPrice})
+                        </>
+                      )}
+                    </button>
+                  </>
                 )}
               </div>
             )}

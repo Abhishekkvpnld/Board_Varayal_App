@@ -264,6 +264,107 @@ const getAuditLogs = async (req, res) => {
   }
 };
 
+const createAdmin = async (req, res) => {
+  try {
+    const { name, phone, password } = req.body;
+    if (!phone) {
+      return res.status(400).json({ success: false, message: 'Phone number is required' });
+    }
+    const cleanPhone = phone.trim().replace(/\D/g, '').slice(-10);
+    const existing = await User.findOne({ phone: cleanPhone });
+    if (existing) {
+      return res.status(409).json({ success: false, message: 'Phone number already registered' });
+    }
+
+    // Auto-generate password if not provided
+    const generatedPassword = (password && password.trim().length >= 6)
+      ? password.trim()
+      : 'ADM@' + Math.random().toString(36).substring(2, 8).toUpperCase();
+
+    // Generate unique 6-char adminCode
+    let adminCode;
+    let isUnique = false;
+    while (!isUnique) {
+      adminCode = 'ADM' + Math.random().toString(36).substring(2, 6).toUpperCase();
+      const codeExists = await User.findOne({ adminCode });
+      if (!codeExists) isUnique = true;
+    }
+
+    const admin = await User.create({
+      name: (name && name.trim()) || `Admin ${cleanPhone.slice(-4)}`,
+      phone: cleanPhone,
+      password: generatedPassword,
+      role: 'admin',
+      adminCode,
+      isAdult: true,
+      stateJurisdiction: 'Kerala',
+      termsAccepted: true,
+      isVerified: true,
+      isBlocked: false
+    });
+
+    await AuditLog.create({
+      action: 'CREATE_ADMIN',
+      category: 'AUTH',
+      actorId: req.user._id,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      details: { newAdminId: admin._id, name: admin.name, phone: admin.phone, adminCode }
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `Admin created! Phone: ${admin.phone} | Password: ${generatedPassword}`,
+      generatedPassword,
+      admin: {
+        id: admin._id,
+        name: admin.name,
+        phone: admin.phone,
+        role: admin.role,
+        adminCode: admin.adminCode
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const getAdmins = async (req, res) => {
+  try {
+    const admins = await User.find({ role: 'admin' }).select('-password').sort({ createdAt: -1 });
+    res.json({ success: true, admins });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const generateMyAdminCode = async (req, res) => {
+  try {
+    let adminCode;
+    let isUnique = false;
+    while (!isUnique) {
+      adminCode = 'ADM' + Math.random().toString(36).substring(2, 6).toUpperCase();
+      const codeExists = await User.findOne({ adminCode });
+      if (!codeExists) isUnique = true;
+    }
+
+    const admin = await User.findByIdAndUpdate(
+      req.user._id,
+      { adminCode },
+      { new: true }
+    ).select('-password');
+
+    res.json({
+      success: true,
+      message: `Admin code ${adminCode} generated`,
+      adminCode,
+      user: admin
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getAdminAnalytics,
   getUsersList,
@@ -272,5 +373,8 @@ module.exports = {
   unblockUser,
   adjustUserBalance,
   toggleUserStatus,
-  getAuditLogs
+  getAuditLogs,
+  createAdmin,
+  getAdmins,
+  generateMyAdminCode
 };

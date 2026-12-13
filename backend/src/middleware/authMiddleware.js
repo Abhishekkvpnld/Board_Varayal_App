@@ -39,12 +39,20 @@ const adminOnly = (req, res, next) => {
   if (req.user && req.user.role === 'admin') {
     next();
   } else {
-    res.status(403).json({ success: false, message: 'Access denied: Admin privileges required.' });
+    res.status(403).json({ success: false, message: 'Access denied: Game Admin privileges required.' });
+  }
+};
+
+const superAdminOnly = (req, res, next) => {
+  if (req.user && req.user.role === 'superadmin') {
+    next();
+  } else {
+    res.status(403).json({ success: false, message: 'Access denied: Super Admin privileges required.' });
   }
 };
 
 const verifiedOnly = (req, res, next) => {
-  if (req.user && req.user.role === 'admin') {
+  if (req.user && (req.user.role === 'admin' || req.user.role === 'superadmin')) {
     return next();
   }
   if (req.user && req.user.isVerified) {
@@ -60,5 +68,6 @@ const verifiedOnly = (req, res, next) => {
 module.exports = {
   protect,
   adminOnly,
+  superAdminOnly,
   verifiedOnly
 };

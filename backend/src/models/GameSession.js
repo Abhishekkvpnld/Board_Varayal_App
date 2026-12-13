@@ -55,6 +55,35 @@ const gameSessionSchema = new mongoose.Schema({
     uppercase: true,
     trim: true
   },
+  adminId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    index: true
+  },
+  adminCode: {
+    type: String,
+    uppercase: true,
+    trim: true,
+    index: true
+  },
+  totalPrizes: {
+    type: Number,
+    default: 1,
+    min: 1
+  },
+  currentPrizeRank: {
+    type: Number,
+    default: 1
+  },
+  prizeWinners: [{
+    rank: Number,
+    userName: String,
+    userPhone: String,
+    boardNumber: Number,
+    allocationId: { type: mongoose.Schema.Types.ObjectId, ref: 'GameBoardAllocation' },
+    winningBallNumber: Number,
+    claimedAt: { type: Date, default: Date.now }
+  }],
   description: {
     type: String,
     default: ''

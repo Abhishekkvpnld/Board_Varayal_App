@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 export default function LoginPage() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [loginRole, setLoginRole] = useState('admin');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isPending, setIsPending] = useState(false);
@@ -21,7 +22,7 @@ export default function LoginPage() {
       setIsPending(false);
       setIsBlocked(false);
       const res = await login(phone, password);
-      if (res.user?.role === 'admin') {
+      if (res.user?.role === 'admin' || res.user?.role === 'superadmin') {
         navigate('/admin');
       } else {
         navigate('/lobby');
@@ -53,8 +54,8 @@ export default function LoginPage() {
           <div className="inline-flex p-3 bg-brand-500/15 text-brand-400 rounded-2xl border border-brand-500/20 mb-2">
             <Gamepad2 className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Welcome Back</h1>
-          <p className="text-xs text-slate-400">Sign in to your Board Varayal account</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight">Admin Login</h1>
+          <p className="text-xs text-slate-400">Sign in to your Admin or Super Admin account</p>
         </div>
 
         {isPending && (
@@ -87,6 +88,30 @@ export default function LoginPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-2 p-1 bg-dark-900 border border-dark-700 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setLoginRole('admin')}
+              className={`py-2 rounded-lg text-xs font-bold transition ${
+                loginRole === 'admin'
+                  ? 'bg-brand-500 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => setLoginRole('superadmin')}
+              className={`py-2 rounded-lg text-xs font-bold transition ${
+                loginRole === 'superadmin'
+                  ? 'bg-amber-500 text-slate-950 shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Super Admin
+            </button>
+          </div>
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-300">10-Digit Mobile Number</label>
             <div className="relative">
@@ -113,26 +138,20 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-dark-800 space-y-2">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block text-center">Instant Demo Sign-In</span>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <button type="button" onClick={() => fillDemo('9895012345', 'PlayerPassword@2026')}
-              className="p-2.5 bg-dark-900 border border-dark-700 hover:border-brand-500 rounded-xl text-left transition group">
-              <div className="font-bold text-white group-hover:text-brand-300">Demo Player</div>
-              <div className="text-[10px] text-slate-400">9895012345</div>
-            </button>
-            <button type="button" onClick={() => fillDemo('9876543210', 'AdminPassword@2026')}
-              className="p-2.5 bg-dark-900 border border-dark-700 hover:border-amber-500 rounded-xl text-left transition group">
-              <div className="font-bold text-amber-400 group-hover:text-amber-300">Master Admin</div>
-              <div className="text-[10px] text-slate-400">9876543210</div>
-            </button>
-          </div>
+        <div className="mt-5 pt-4 border-t border-dark-800">
+          <button
+            type="button"
+            onClick={() => {
+              setLoginRole('superadmin');
+              setPhone('9000000000');
+              setPassword('SuperAdmin@2026');
+            }}
+            className="w-full p-2.5 bg-dark-900 border border-amber-500/30 hover:border-amber-500 rounded-xl text-center transition"
+          >
+            <span className="text-xs font-bold text-amber-400">Demo Super Admin</span>
+            <span className="block text-[10px] text-slate-400">9000000000 • SuperAdmin@2026</span>
+          </button>
         </div>
-
-        <p className="mt-6 text-center text-xs text-slate-400">
-          Don't have an account?{' '}
-          <Link to="/register" className="text-brand-400 hover:text-brand-300 font-bold">Create Free Account</Link>
-        </p>
       </div>
     </div>
   );

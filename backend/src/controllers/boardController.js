@@ -131,34 +131,20 @@ const getSessionBoards = async (req, res) => {
  */
 const allocateBoard = async (req, res) => {
   try {
-    const { gameSessionId, boardNumber } = req.body;
-    const userId = req.user._id;
+    const { gameSessionId, boardNumber, userName, userPhone } = req.body;
 
     if (!gameSessionId || !boardNumber) {
       return res.status(400).json({ success: false, message: 'Game session ID and board number are required' });
     }
 
-    // Admin cannot participate in gameplay
-    if (req.user.role === 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Administrators are game controllers and cannot participate or select boards in games.'
-      });
+    if (!userName || !userName.trim() || !userPhone || !userPhone.trim()) {
+      return res.status(400).json({ success: false, message: 'Please enter your Name and Phone Number to lock a board' });
     }
 
-    // Must be verified by admin
-    if (!req.user.isVerified) {
-      return res.status(403).json({
-        success: false,
-        message: 'Your account is pending administrator verification. You cannot select boards yet.'
-      });
-    }
-
-    if (req.user.isBlocked) {
-      return res.status(403).json({
-        success: false,
-        message: 'Your account is blocked. You cannot participate in games.'
-      });
+    const cleanName = userName.trim();
+    const cleanPhone = userPhone.trim().replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit phone number' });
     }
 
     const num = parseInt(boardNumber);
@@ -180,39 +166,26 @@ const allocateBoard = async (req, res) => {
       });
     }
 
-    // 2. Check if user already booked a board in this session (1 board per user per session policy)
-    const existingUserAllocation = await GameBoardAllocation.findOne({
-      gameSessionId: session._id,
-      userId
-    });
-    if (existingUserAllocation) {
-      return res.status(400).json({
-        success: false,
-        message: `Your board is locked! You already selected Board #${existingUserAllocation.boardNumber} for this game session.`
-      });
-    }
-
-    const user = await User.findById(userId);
-
-    // 3. Retrieve master board template
+    // 2. Retrieve master board template
     const masterBoard = await Board.findOne({ boardNumber: num });
     if (!masterBoard) {
       return res.status(404).json({ success: false, message: `Board #${num} not found in master catalog.` });
     }
 
-    // 5. Compute marked numbers if game already started
+    // 3. Compute marked numbers if game already started
     const markedNumbers = session.drawnNumbers ? session.drawnNumbers.filter(n => masterBoard.numbers.includes(n)) : [];
 
-    // 6. ATOMIC INSERTION:
+    // 4. ATOMIC INSERTION:
     // Compound unique index { gameSessionId: 1, boardNumber: 1 } in MongoDB guarantees no duplicate allocation
     let allocation;
     try {
       allocation = await GameBoardAllocation.create({
         gameSessionId: session._id,
         boardNumber: num,
-        userId: user._id,
-        userName: user.name,
-        userPhone: user.phone,
+        userId: req.user?._id || null,
+        userName: cleanName,
+        userPhone: cleanPhone,
+        approvalStatus: 'pending',
         grid: masterBoard.grid,
         numbers: masterBoard.numbers,
         markedNumbers
@@ -221,7 +194,7 @@ const allocateBoard = async (req, res) => {
       if (dbErr.code === 11000) {
         return res.status(409).json({
           success: false,
-          message: `Board #${num} was just selected by another player! Please choose a different board.`
+          message: `Board #${num} is already locked by another player! Please choose a different board.`
         });
       }
       throw dbErr;
@@ -235,11 +208,11 @@ const allocateBoard = async (req, res) => {
     await AuditLog.create({
       action: 'BOARD_ALLOCATED',
       category: 'BOARD_MGMT',
-      actorId: user._id,
-      actorName: user.name,
-      actorRole: user.role,
+      actorId: req.user?._id || null,
+      actorName: cleanName,
+      actorRole: 'user',
       targetId: session._id.toString(),
-      details: { boardNumber: num, ticketPrice: session.ticketPrice }
+      details: { boardNumber: num, userPhone: cleanPhone, ticketPrice: session.ticketPrice }
     });
 
     // Notify room of updated booking count and board occupied
@@ -324,12 +297,59 @@ const getMyAllocationsHistory = async (req, res) => {
   }
 };
 
+const getAdminSessionAllocations = async (req, res) => {
+  try {
+    const { gameSessionId } = req.params;
+    const allocations = await GameBoardAllocation.find({ gameSessionId })
+      .sort({ createdAt: -1 });
+    res.json({ success: true, allocations });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const approveBoardAllocation = async (req, res) => {
+  try {
+    const { allocationId } = req.params;
+    const allocation = await GameBoardAllocation.findByIdAndUpdate(
+      allocationId,
+      { approvalStatus: 'approved' },
+      { new: true }
+    );
+    if (!allocation) {
+      return res.status(404).json({ success: false, message: 'Board allocation not found' });
+    }
+    res.json({ success: true, message: `Board #${allocation.boardNumber} approved`, allocation });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const rejectBoardAllocation = async (req, res) => {
+  try {
+    const { allocationId } = req.params;
+    const allocation = await GameBoardAllocation.findByIdAndDelete(allocationId);
+    if (!allocation) {
+      return res.status(404).json({ success: false, message: 'Board allocation not found' });
+    }
+    await GameSession.findByIdAndUpdate(allocation.gameSessionId, {
+      $inc: { totalBoardsBooked: -1 }
+    });
+    res.json({ success: true, message: `Board #${allocation.boardNumber} rejected and freed` });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getBoardStats,
   triggerGenerateBoards,
   getSessionBoards,
   allocateBoard,
   getMySessionBoard,
-  getMyAllocationsHistory
+  getMyAllocationsHistory,
+  getAdminSessionAllocations,
+  approveBoardAllocation,
+  rejectBoardAllocation
 };
 
